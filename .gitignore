@@ -1,0 +1,8 @@
+tmp/
+__pycache__/
+*.exe
+*.log
+*.spec
+*.json
+.ruff_cache/
+SHA256SUMS.txt
