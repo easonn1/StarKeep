@@ -135,6 +135,9 @@ class Worker(QThread):
 
 
 class Window(QWidget):
+    switch_type = QCheckBox
+    side_width = 190
+
     def __init__(self, path, c):
         super().__init__()
         self.path = path
@@ -152,17 +155,12 @@ class Window(QWidget):
         main.setSpacing(0)
         side = QFrame()
         side.setObjectName("side")
-        side.setFixedWidth(190)
+        side.setFixedWidth(self.side_width)
         main.addWidget(side)
         bar = QVBoxLayout(side)
         bar.setContentsMargins(16, 29, 16, 22)
         bar.setSpacing(7)
-        icon = lab("")
-        icon.setPixmap(self.windowIcon().pixmap(36, 36))
-        row(bar, icon, lab("StarKeep", "brand"), None)
-        bar.addSpacing(30)
-        bar.addWidget(lab("  工作区", "muted"))
-        bar.addSpacing(4)
+        self.branding(bar)
         self.pages = QStackedWidget()
         main.addWidget(self.pages)
         self.nav = []
@@ -199,7 +197,7 @@ class Window(QWidget):
         self.dark = btn("切换深色模式", self.theme)
         bar.addWidget(self.dark)
         bar.addSpacing(7)
-        bar.addWidget(lab("   StarKeep   /   v1.0.0", "muted"))
+        bar.addWidget(lab("   StarKeep   /   v1.1.0", "muted"))
         self.note = lab("准备就绪", "muted")
         self.note.setFixedHeight(26)
         self.note.setMinimumWidth(0)
@@ -230,12 +228,22 @@ class Window(QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if hasattr(self, "note"):
-            self.note.setGeometry(220, self.height() - 37, self.width() - 250, 26)
+            self.note.setGeometry(
+                self.side_width + 30,
+                self.height() - 37,
+                self.width() - self.side_width - 60,
+                26,
+            )
 
-    def home(self, l):
-        self.importBtn = btn("同步 Star", self.import_stars)
-        self.runBtn = btn("立即备份", lambda: self.run_backup(), "primary")
-        row(l, lab("仓库总览", "title"), None, self.importBtn, self.runBtn)
+    def branding(self, bar):
+        icon = lab("")
+        icon.setPixmap(self.windowIcon().pixmap(36, 36))
+        row(bar, icon, lab("StarKeep", "brand"), None)
+        bar.addSpacing(30)
+        bar.addWidget(lab("  工作区", "muted"))
+        bar.addSpacing(4)
+
+    def statistics(self, l):
         stats = QHBoxLayout()
         l.addLayout(stats)
         stats.setSpacing(14)
@@ -253,6 +261,12 @@ class Window(QWidget):
             row(card, lab(text, "muted"), None, badge)
             card.addWidget(num)
             card.setSpacing(3)
+
+    def home(self, l):
+        self.importBtn = btn("同步 Star", self.import_stars)
+        self.runBtn = btn("立即备份", lambda: self.run_backup(), "primary")
+        row(l, lab("仓库总览", "title"), None, self.importBtn, self.runBtn)
+        self.statistics(l)
         self.search = QLineEdit()
         self.search.setPlaceholderText("搜索仓库或作者…")
         self.search.textChanged.connect(self.refresh)
@@ -379,10 +393,18 @@ class Window(QWidget):
         )
         l.addStretch()
 
-    def style_ui(self):
-        dark = self.c["dark"]
-        self.dark.setText("切换浅色模式" if dark else "切换深色模式")
-        bg, fg, paper, line, sub, soft, blue = (
+    def avatar_color(self, key):
+        return ["#416bdc", "#067d76", "#9262cf", "#c76c2b", "#b64c76"][
+            sum(map(ord, key)) % 5
+        ]
+
+    def status_color(self, state):
+        return {"失败": "#de5966", "已同步": "#0da383", "待备份": "#5682e8"}.get(
+            state, "#8997ac"
+        )
+
+    def theme_colors(self, dark):
+        return (
             (
                 "#101622",
                 "#e7edf9",
@@ -403,6 +425,15 @@ class Window(QWidget):
                 "#305bd6",
             )
         )
+
+    def control_colors(self):
+        return "#365fe8", "#244ed0", "#4065eb", "#8699bc"
+
+    def style_ui(self):
+        dark = self.c["dark"]
+        self.dark.setText("切换浅色模式" if dark else "切换深色模式")
+        bg, fg, paper, line, sub, soft, blue = self.theme_colors(dark)
+        primary, hover, tick, outline = self.control_colors()
         self.setStyleSheet(
             """
   QWidget{font:14px "Microsoft YaHei UI";color:FG;background:transparent}
@@ -416,8 +447,8 @@ class Window(QWidget):
   QLabel#muted{color:SUB;font-size:13px}
   QPushButton,QLineEdit,QTimeEdit,QComboBox{border-radius:8px;padding:8px 14px;border:1px solid LINE;background:PAPER;min-height:20px}
   QPushButton:hover,QMenu::item:selected,QComboBox QAbstractItemView::item:selected{background:SOFT;color:BLUE}
-  QPushButton#primary{background:#365fe8;color:white;font-weight:600;border-color:#365fe8;padding:8px 20px}
-  QPushButton#primary:hover{background:#244ed0}
+  QPushButton#primary{background:PRIMARY;color:white;font-weight:600;border-color:PRIMARY;padding:8px 20px}
+  QPushButton#primary:hover{background:HOVER}
   QPushButton#nav{text-align:left;border:none;padding:12px 13px}
   QPushButton#nav:checked{background:SOFT;color:BLUE;font-weight:600}
   QPushButton:disabled{color:SUB}
@@ -425,8 +456,8 @@ class Window(QWidget):
   QTableWidget::item,QListWidget::item{border-bottom:1px solid LINE;padding:5px}
   QTableWidget::item:selected,QListWidget::item:selected{background:SOFT;color:BLUE}
   QCheckBox{spacing:9px}
-  QCheckBox::indicator,QListWidget::indicator{width:16px;height:16px;border-radius:5px;border:1px solid #8699bc;background:PAPER}
-  QCheckBox::indicator:checked,QListWidget::indicator:checked{background:#4065eb;border:1px solid #4065eb;image:url(CHECK)}
+  QCheckBox::indicator,QListWidget::indicator{width:16px;height:16px;border-radius:5px;border:1px solid OUTLINE;background:PAPER}
+  QCheckBox::indicator:checked,QListWidget::indicator:checked{background:TICK;border:1px solid TICK;image:url(CHECK)}
   QComboBox::drop-down{border:0;width:25px}
   QComboBox::down-arrow{image:url(ARROW);width:12px;height:12px}
   QTimeEdit::up-button,QTimeEdit::down-button{border:none;width:17px}
@@ -448,6 +479,10 @@ class Window(QWidget):
             .replace("PAPER", paper)
             .replace("SOFT", soft)
             .replace("BLUE", blue)
+            .replace("OUTLINE", outline)
+            .replace("PRIMARY", primary)
+            .replace("HOVER", hover)
+            .replace("TICK", tick)
             .replace("LINE", line)
             .replace("SUB", sub)
             .replace("FG", fg)
@@ -566,11 +601,10 @@ class Window(QWidget):
             line.setContentsMargins(13, 3, 3, 3)
             line.setSpacing(12)
             icon = lab(name[0].upper())
+            icon.setObjectName("avatar")
             icon.setAlignment(Qt.AlignCenter)
             icon.setFixedSize(34, 34)
-            color = ["#416bdc", "#067d76", "#9262cf", "#c76c2b", "#b64c76"][
-                sum(map(ord, k)) % 5
-            ]
+            color = self.avatar_color(k)
             icon.setStyleSheet(
                 f'font:600 16px "Segoe UI";color:{color};background:{color}20;border-radius:9px'.replace(
                     color + "20", "#20" + color[1:]
@@ -592,18 +626,10 @@ class Window(QWidget):
                 item.setData(Qt.UserRole, r)
                 item.setToolTip(val)
                 if j == 3:
-                    item.setForeground(
-                        QColor(
-                            {
-                                "失败": "#de5966",
-                                "已同步": "#0da383",
-                                "待备份": "#5682e8",
-                            }.get(state, "#8997ac")
-                        )
-                    )
+                    item.setForeground(QColor(self.status_color(state)))
                     item.setText("●  " + state)
                 self.table.setItem(i, j, item)
-            box = QCheckBox()
+            box = self.switch_type()
             box.setChecked(on)
             box.setToolTip("启用或暂停 " + r)
             box.clicked.connect(lambda checked, x=r: self.toggle(x, checked))
@@ -847,7 +873,7 @@ class Window(QWidget):
             event.accept()
 
 
-def main():
+def main(window_type=Window):
     qt = QApplication(sys.argv)
     qt.setStyle("Fusion")
     path = Path(os.environ["LOCALAPPDATA"]) / "StarKeep/settings.json"
@@ -877,7 +903,7 @@ def main():
                 )
             except (ValueError, OSError):
                 pass
-    w = Window(path, c)
+    w = window_type(path, c)
     w.show()
     w.scan()
     qt.exec()
